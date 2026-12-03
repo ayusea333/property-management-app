@@ -365,6 +365,26 @@ tr.row-editing > td {
 .form-actions {
   display: flex;
   gap: 8px;
+  align-items: center;
+}
+/* 保存・キャンセルボタンを画面下に貼り付けて、フォームが長くてもスクロールせずに保存できるようにする */
+.form-actions.sticky-actions {
+  position: sticky;
+  bottom: 0;
+  background: #fff;
+  padding: 10px 0;
+  margin-top: 8px;
+  border-top: 1px solid var(--border-strong);
+  z-index: 5;
+}
+/* 「あと◯件未入力です」の表示。保存ボタンのすぐ横、右端に置く */
+.required-count {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--brand-danger);
+}
+.required-count.done {
+  color: #2a8a4a;
 }
 
 .master-table {
