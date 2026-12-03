@@ -9,8 +9,8 @@ import {
 import { saleToRow } from './lib/sales'
 import { currentMonthStr, formatMonthLabel } from './lib/rentPayments'
 import { logEdit } from './lib/editLog'
-import { DetailsToggle, CautionNotice } from './components/SimpleUI'
-import { fieldClass } from './lib/formValidation'
+import { DetailsToggle, CautionNotice, RequiredCountBadge } from './components/SimpleUI'
+import { fieldClass, countMissing } from './lib/formValidation'
 
 function yen(n) {
   return '¥' + Math.round(n || 0).toLocaleString()
@@ -453,9 +453,15 @@ export default function ManagementAcquisitions({
           </div>
           <div className="form-row"><label>備考</label><input value={regForm.note} onChange={(e) => setRegForm({ ...regForm, note: e.target.value })} /></div>
           {error && <div className="form-error">{error}</div>}
-          <div className="form-actions">
+          <div className="form-actions sticky-actions">
             <button className="btn-primary" onClick={submitRegister} disabled={saving}>{saving ? '登録中...' : '登録'}</button>
             <button className="btn-secondary" onClick={() => { setRegForm(null); setSubmitAttempted(false) }}>キャンセル</button>
+            <RequiredCountBadge count={countMissing([
+              !regForm.propertyId,
+              regForm.roomIds.length === 0,
+              !regForm.startDate,
+              regForm.acquisitionType === 'グループ会社' && !regForm.referralStoreId,
+            ])} />
           </div>
         </div>
       )}
@@ -556,9 +562,10 @@ export default function ManagementAcquisitions({
                           <div className="form-row"><label>新しい月額基準額</label><input type="number" value={rateForm.monthlyBaseAmount} onChange={(e) => setRateForm({ ...rateForm, monthlyBaseAmount: Number(e.target.value) })} /></div>
                           <div className="form-row"><label>3L取り分率(%)</label><input type="number" value={rateForm.threeLRatePercent} onChange={(e) => setRateForm({ ...rateForm, threeLRatePercent: Number(e.target.value) })} style={{ width: 100 }} /></div>
                           {error && <div className="form-error">{error}</div>}
-                          <div className="form-actions">
+                          <div className="form-actions sticky-actions">
                             <button className="btn-primary" onClick={submitRateChange} disabled={saving}>{saving ? '保存中...' : '変更を保存'}</button>
                             <button className="btn-secondary" onClick={() => { setRateForm(null); setSubmitAttempted(false) }}>キャンセル</button>
+                            <RequiredCountBadge count={countMissing([!rateForm.effectiveFrom])} />
                           </div>
                         </div>
                       </td>
@@ -571,9 +578,10 @@ export default function ManagementAcquisitions({
                           <h3>この部屋の管理を終了しますか?</h3>
                           <div className={fieldClass(submitAttempted, !endDateInput)}><label>終了日<span className="required">*</span></label><input type="date" value={endDateInput} onChange={(e) => setEndDateInput(e.target.value)} /></div>
                           {error && <div className="form-error">{error}</div>}
-                          <div className="form-actions">
+                          <div className="form-actions sticky-actions">
                             <button className="btn-primary" onClick={() => submitEnd(a)} disabled={saving}>{saving ? '処理中...' : '終了する'}</button>
                             <button className="btn-secondary" onClick={() => { setEndingId(null); setSubmitAttempted(false) }}>キャンセル</button>
+                            <RequiredCountBadge count={countMissing([!endDateInput])} />
                           </div>
                         </div>
                       </td>
@@ -649,9 +657,10 @@ export default function ManagementAcquisitions({
                           <div className="form-row"><label>新しい月額基準額</label><input type="number" value={rateForm.monthlyBaseAmount} onChange={(e) => setRateForm({ ...rateForm, monthlyBaseAmount: Number(e.target.value) })} /></div>
                           <div className="form-row"><label>3L取り分率(%)</label><input type="number" value={rateForm.threeLRatePercent} onChange={(e) => setRateForm({ ...rateForm, threeLRatePercent: Number(e.target.value) })} style={{ width: 100 }} /></div>
                           {error && <div className="form-error">{error}</div>}
-                          <div className="form-actions">
+                          <div className="form-actions sticky-actions">
                             <button className="btn-primary" onClick={submitRateChange} disabled={saving}>{saving ? '保存中...' : '変更を保存'}</button>
                             <button className="btn-secondary" onClick={() => { setRateForm(null); setSubmitAttempted(false) }}>キャンセル</button>
+                            <RequiredCountBadge count={countMissing([!rateForm.effectiveFrom])} />
                           </div>
                         </div>
                       </td>
@@ -664,9 +673,10 @@ export default function ManagementAcquisitions({
                           <h3>この部屋の管理を終了しますか?</h3>
                           <div className={fieldClass(submitAttempted, !endDateInput)}><label>終了日<span className="required">*</span></label><input type="date" value={endDateInput} onChange={(e) => setEndDateInput(e.target.value)} /></div>
                           {error && <div className="form-error">{error}</div>}
-                          <div className="form-actions">
+                          <div className="form-actions sticky-actions">
                             <button className="btn-primary" onClick={() => submitEnd(a)} disabled={saving}>{saving ? '処理中...' : '終了する'}</button>
                             <button className="btn-secondary" onClick={() => { setEndingId(null); setSubmitAttempted(false) }}>キャンセル</button>
+                            <RequiredCountBadge count={countMissing([!endDateInput])} />
                           </div>
                         </div>
                       </td>
