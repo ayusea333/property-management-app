@@ -3,7 +3,8 @@ import { supabase } from './lib/supabase'
 import { STORE_SETTLEMENT_STATUSES, storeSettlementToRow } from './lib/storeSettlements'
 import { currentMonthStr, formatMonthLabel } from './lib/rentPayments'
 import { logEdit } from './lib/editLog'
-import { fieldClass } from './lib/formValidation'
+import { fieldClass, countMissing } from './lib/formValidation'
+import { RequiredCountBadge } from './components/SimpleUI'
 
 function yen(n) {
   return '¥' + Math.round(n || 0).toLocaleString()
@@ -23,9 +24,18 @@ export default function StoreSettlements({ allRecords, expenses, settlements, on
     .map((store) => {
       // 「グループ会社支払」経費のうち、この店舗宛て・対象月のものを参考金額として合計する
       // (家賃入金確定時の自動計上分・手入力分どちらも含みます)
-      const groupPayments = (expenses || []).filter(
-        (e) => e.category === 'グループ会社支払' && e.payeeId === store.id && (e.date || '').slice(0, 7) === targetMonth
-      )
+      // 「グループ会社支払」経費のうち、この店舗宛て・対象月のものを参考金額として合計する
+      // (家賃入金確定時の自動計上分・手入力分どちらも含みます)
+      // 自動計上分は家賃入金と同じ「対象月」で照合する(sourceRefに対象月が記録されている)。
+      // 家賃が翌月にずれ込んで入金された場合でも、家賃側・支払側が同じ対象月の数字として揃うようにするため。
+      // 手入力分は対象月の目印が無いため、従来通り取引の日付で照合する。
+      const groupPayments = (expenses || []).filter((e) => {
+        if (e.category !== 'グループ会社支払' || e.payeeId !== store.id) return false
+        if (e.source === 'group_commission' && e.sourceRef) {
+          return (e.sourceRef.split(':')[1] || '') === targetMonth
+        }
+        return (e.date || '').slice(0, 7) === targetMonth
+      })
       const groupPaymentTotal = groupPayments.reduce((z, e) => z + Number(e.amount || 0), 0)
       const settlement = (settlements || []).find((s) => s.referralStoreId === store.id && s.targetMonth === targetMonth)
       return { store, groupPayments, groupPaymentTotal, settlement }
@@ -188,9 +198,10 @@ export default function StoreSettlements({ allRecords, expenses, settlements, on
                         <input value={form.remittanceMethod} onChange={(e) => setForm({ ...form, remittanceMethod: e.target.value })} placeholder="例: 銀行振込" />
                       </div>
                       <div className="form-row"><label>備考</label><input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></div>
-                      <div className="form-actions">
+                      <div className="form-actions sticky-actions">
                         <button className="btn-primary" onClick={saveForm} disabled={saving}>{saving ? '保存中...' : '保存'}</button>
                         <button className="btn-secondary" onClick={() => { setForm(null); setSubmitAttempted(false) }}>キャンセル</button>
+                        <RequiredCountBadge count={countMissing([form.amount === '' || form.amount === null || form.amount === undefined])} />
                       </div>
                     </div>
                   </td>
