@@ -33,11 +33,11 @@ import {
 import { budgetFromRow } from './lib/budgets'
 import { periodLockFromRow } from './lib/periodLocks'
 import {
-  managementAcquisitionFromRow, acquisitionRateFromRow,
+  managementAcquisitionFromRow, acquisitionRateFromRow, computeSplitAmounts, acquisitionRateToRow,
 } from './lib/acquisitions'
 import { storeSettlementFromRow } from './lib/storeSettlements'
 import { logEdit } from './lib/editLog'
-import { fieldClass } from './lib/formValidation'
+import { fieldClass, countMissing } from './lib/formValidation'
 import Dashboard from './Dashboard'
 import TransactionsSection from './TransactionsSection'
 import CaseProfitSection from './CaseProfitSection'
@@ -53,7 +53,7 @@ import ManagementAcquisitions from './ManagementAcquisitions'
 import StoreSettlements from './StoreSettlements'
 import StoreAnalytics from './StoreAnalytics'
 import MasterImportPanel from './MasterImport'
-import { isMonthLocked, MonthLockBadge, DetailsToggle } from './components/SimpleUI'
+import { isMonthLocked, MonthLockBadge, DetailsToggle, RequiredCountBadge } from './components/SimpleUI'
 import logoUrl from './assets/logo.png'
 import './App.css'
 
@@ -290,6 +290,7 @@ function MasterSection({ masterKey, allRecords, onChanged, canEdit, user }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [submitAttempted, setSubmitAttempted] = useState(false)
+  const [copyFromId, setCopyFromId] = useState('')
 
   useEffect(() => {
     setForm(emptyForm(config.fields))
@@ -298,6 +299,7 @@ function MasterSection({ masterKey, allRecords, onChanged, canEdit, user }) {
     setStatusFilter('all')
     setError('')
     setSubmitAttempted(false)
+    setCopyFromId('')
   }, [masterKey])
 
   const relationOptions = (relKey) => allRecords[relKey] || []
@@ -325,6 +327,19 @@ function MasterSection({ masterKey, allRecords, onChanged, canEdit, user }) {
     setForm(emptyForm(config.fields))
     setError('')
     setSubmitAttempted(false)
+    setCopyFromId('')
+  }
+
+  // 新規登録のときに、既存のデータを土台にしてコピーする(例: 似た部屋の条件を流用して、
+  // 違うところだけ直す)。保存するまでは別データとして扱われるので、既存データが変わることはない。
+  const copyFrom = (id) => {
+    setCopyFromId(id)
+    if (!id) {
+      setForm(emptyForm(config.fields))
+      return
+    }
+    const src = records.find((r) => r.id === id)
+    if (src) setForm({ ...src })
   }
 
   const cancelEdit = () => {
@@ -332,6 +347,7 @@ function MasterSection({ masterKey, allRecords, onChanged, canEdit, user }) {
     setForm(emptyForm(config.fields))
     setError('')
     setSubmitAttempted(false)
+    setCopyFromId('')
   }
 
   const handleSave = async () => {
@@ -440,6 +456,19 @@ function MasterSection({ masterKey, allRecords, onChanged, canEdit, user }) {
       {canEdit && editingId && (
         <div className="master-form">
           <h3>{editingId === 'new' ? `${config.label}を新規登録` : `${config.label}を編集`}</h3>
+          {editingId === 'new' && records.length > 0 && (
+            <div className="form-row" style={{ marginBottom: 16 }}>
+              <label>既存のデータをコピーして作成(任意)</label>
+              <SearchableSelect
+                value={copyFromId}
+                onChange={copyFrom}
+                options={records.map((r) => ({ id: r.id, label: summaryLabel(r) || '(無題)' }))}
+              />
+              <span className="mini" style={{ color: '#6b6167' }}>
+                選んだデータの内容をコピーして、違うところだけ直せます。保存するまでは元のデータに影響しません
+              </span>
+            </div>
+          )}
           {config.fields.map((field) => (
             <div className={fieldClass(submitAttempted, field.required && !form[field.key])} key={field.key}>
               <label>{field.label}{field.required && <span className="required">*</span>}</label>
@@ -515,11 +544,12 @@ function MasterSection({ masterKey, allRecords, onChanged, canEdit, user }) {
             </div>
           ))}
           {error && <div className="form-error">{error}</div>}
-          <div className="form-actions">
+          <div className="form-actions sticky-actions">
             <button className="btn-primary" onClick={handleSave} disabled={saving}>
               {saving ? '保存中...' : '保存'}
             </button>
             <button className="btn-secondary" onClick={cancelEdit}>キャンセル</button>
+            <RequiredCountBadge count={config.fields.filter((f) => f.required && !form[f.key]).length} />
           </div>
         </div>
       )}
@@ -943,9 +973,10 @@ function RentPaymentsSection({ allRecords, rentPayments, periodLocks, management
                         <label>備考</label>
                         <input value={payForm.note} onChange={(e) => setPayForm({ ...payForm, note: e.target.value })} />
                       </div>
-                      <div className="form-actions">
+                      <div className="form-actions sticky-actions">
                         <button className="btn-primary" onClick={savePayment} disabled={saving}>{saving ? '保存中...' : '保存'}</button>
                         <button className="btn-secondary" onClick={() => { setPayForm(null); setSubmitAttempted(false) }}>キャンセル</button>
+                        <RequiredCountBadge count={countMissing([!payForm.date])} />
                       </div>
                     </div>
                   </td>
@@ -1144,8 +1175,9 @@ function TrustFundsSection({ allRecords, trustFunds, onChanged, canEdit, user })
           <div className={fieldClass(submitAttempted, !form.occurredDate)}><label>発生日<span className="required">*</span></label><input type="date" value={form.occurredDate} onChange={(e) => setForm({ ...form, occurredDate: e.target.value })} /></div>
           <div className="form-row"><label>備考</label><input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="例: ○○様 敷金1か月分" /></div>
           {error && <div className="form-error">{error}</div>}
-          <div className="form-actions">
+          <div className="form-actions sticky-actions">
             <button className="btn-primary" onClick={submit} disabled={saving}>{saving ? '登録中...' : '登録'}</button>
+            <RequiredCountBadge count={countMissing([!(Number(form.amount) > 0), !form.occurredDate])} />
           </div>
         </div>
       ) : (
@@ -1295,8 +1327,17 @@ function OwnerSettlementsSection({ allRecords, rentPayments, sales, trustFunds, 
         }
       })
 
+      // 管理料(自動計上分)は家賃入金と同じ「対象月」で照合する(sourceRefに対象月が記録されている)。
+      // 家賃が翌月にずれ込んで入金された場合でも、家賃側・管理料側が同じ対象月の数字として揃うようにするため。
+      // 手入力分(自動計上でない管理料)は対象月の目印が無いため、従来通り取引の日付で照合する。
       const managementFee = sales
-        .filter((s) => s.ownerId === owner.id && s.category === '管理料' && (s.date || '').slice(0, 7) === targetMonth)
+        .filter((s) => s.ownerId === owner.id && s.category === '管理料')
+        .filter((s) => {
+          if (s.source === 'auto_management_fee' && s.sourceRef) {
+            return (s.sourceRef.split(':')[1] || '') === targetMonth
+          }
+          return (s.date || '').slice(0, 7) === targetMonth
+        })
         .reduce((z, s) => z + Number(s.amount || 0), 0)
 
       const guaranteedRent = ownerRooms.reduce((z, r) => z + Number(r.ownerGuaranteedRent || 0), 0)
@@ -1604,9 +1645,10 @@ function OwnerSettlementsSection({ allRecords, rentPayments, sales, trustFunds, 
                         <input value={form.remittanceMethod} onChange={(e) => setForm({ ...form, remittanceMethod: e.target.value })} placeholder="例: 銀行振込" />
                       </div>
                       <div className="form-row"><label>備考</label><input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></div>
-                      <div className="form-actions">
+                      <div className="form-actions sticky-actions">
                         <button className="btn-primary" onClick={saveForm} disabled={saving}>{saving ? '保存中...' : '保存'}</button>
                         <button className="btn-secondary" onClick={() => { setForm(null); setSubmitAttempted(false) }}>キャンセル</button>
+                        <RequiredCountBadge count={countMissing([form.amount === '' || form.amount === null || form.amount === undefined])} />
                       </div>
                     </div>
                   </td>
@@ -1678,9 +1720,15 @@ function RepairsSection({ allRecords, repairs, expenses, onChanged, canEdit, use
 
   const linkedExpense = (repairId) => (expenses || []).find((e) => e.source === 'repair' && e.sourceRef === repairId)
 
-  // 状態が「完了(支払済み)」になったら、対応する経費を自動で登録・更新する(重複はsource+source_refで防止)
+  // 状態が「完了(支払済み)」になったら、対応する経費を自動で登録・更新する(重複はsource+source_refで防止)。
+  // 逆に、いったん「完了(支払済み)」にした後で状態を他に戻した場合は、自動計上済みの経費が残ったままに
+  // ならないよう、対応する経費(source='repair', source_ref=修繕ID)を自動的に取り消す(削除する)。
   const syncExpenseForRepair = async (repair, repairId) => {
-    if (repair.status !== REPAIR_LINKED_STATUS) return
+    if (repair.status !== REPAIR_LINKED_STATUS) {
+      const { error: delErr } = await supabase.from('expenses').delete().eq('source', 'repair').eq('source_ref', repairId)
+      if (delErr) throw delErr
+      return
+    }
     const amount = Number(repair.approvedAmount || repair.estimateAmount || 0)
     if (amount <= 0) return
     const vendor = vendors.find((v) => v.id === repair.vendorId)
@@ -1759,6 +1807,9 @@ function RepairsSection({ allRecords, repairs, expenses, onChanged, canEdit, use
     if (!confirm('削除しますか?')) return
     const { error: err } = await supabase.from('repairs').delete().eq('id', r.id)
     if (err) { alert('削除に失敗しました: ' + err.message); return }
+    // 自動計上済みの経費(source='repair', source_ref=修繕ID)が残っている場合は、修繕の削除に合わせて取り消す
+    const { error: expErr } = await supabase.from('expenses').delete().eq('source', 'repair').eq('source_ref', r.id)
+    if (expErr) alert('修繕は削除しましたが、自動計上されていた経費の取り消しに失敗しました: ' + expErr.message)
     await onChanged()
     await logEdit({ user, tableLabel: '修繕管理', action: '削除', summary: `${propertyName(r.propertyId)} ${r.content}` })
   }
@@ -1771,7 +1822,7 @@ function RepairsSection({ allRecords, repairs, expenses, onChanged, canEdit, use
       </div>
 
       <div className="mini" style={{ marginBottom: 12, color: '#6b6167' }}>
-        見積中→承認待ち→発注・施工中→施工完了・支払待ち→完了(支払済み)の流れで状態を更新してください。状態を「完了(支払済み)」にして保存すると、対応する経費が「経費」画面に自動で登録されます(金額は承認金額、なければ見積金額を使用。何度保存しても重複しません)。
+        見積中→承認待ち→発注・施工中→施工完了・支払待ち→完了(支払済み)の流れで状態を更新してください。状態を「完了(支払済み)」にして保存すると、対応する経費が「経費」画面に自動で登録されます(金額は承認金額、なければ見積金額を使用。何度保存しても重複しません)。状態を「完了(支払済み)」から他の状態に戻したり、この修繕案件自体を削除したりした場合は、自動登録された経費も自動的に取り消されます。
       </div>
 
       {canEdit && !form && (
@@ -1826,9 +1877,10 @@ function RepairsSection({ allRecords, repairs, expenses, onChanged, canEdit, use
           <div className="form-row"><label>依頼日</label><input type="date" value={form.requestDate} onChange={(e) => setForm({ ...form, requestDate: e.target.value })} /></div>
           <div className="form-row"><label>備考</label><input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></div>
           {error && <div className="form-error">{error}</div>}
-          <div className="form-actions">
+          <div className="form-actions sticky-actions">
             <button className="btn-primary" onClick={submit} disabled={saving}>{saving ? '登録中...' : '登録'}</button>
             <button className="btn-secondary" onClick={() => { setForm(null); setSubmitAttempted(false) }}>キャンセル</button>
+            <RequiredCountBadge count={countMissing([!form.content])} />
           </div>
         </div>
       )}
@@ -2342,6 +2394,8 @@ export default function App() {
             <MasterSection
               masterKey={activeTab}
               allRecords={allRecords}
+              managementAcquisitions={managementAcquisitions}
+              managementAcquisitionRates={managementAcquisitionRates}
               onChanged={loadAll}
               canEdit={canEdit('master')}
               user={session.user}
