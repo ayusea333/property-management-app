@@ -44,6 +44,16 @@ export function DetailsToggle({ label = '詳細を見る', closeLabel = '詳細�
   )
 }
 
+// 入力フォームの保存・キャンセルボタンの横に置く、「あと何項目残っているか」の表示。
+// 保存ボタンを押して初めて分かるのではなく、入力している最中からずっと見えるようにするための部品。
+// countが0になったら「入力完了」の表示に切り替わる。
+export function RequiredCountBadge({ count }) {
+  if (count <= 0) {
+    return <span className="required-count done">✓ 必須項目の入力は完了しています</span>
+  }
+  return <span className="required-count">必須項目があと{count}件未入力です</span>
+}
+
 // 「未登録・不明」など、正式な実績と同列にせず控えめに見せるための注意表示。
 export function CautionNotice({ children, actionLabel, onAction }) {
   return (
