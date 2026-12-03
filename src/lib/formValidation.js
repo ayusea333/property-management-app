@@ -5,3 +5,10 @@
 export function fieldClass(submitAttempted, isMissing, base = 'form-row') {
   return submitAttempted && isMissing ? `${base} missing` : base
 }
+
+// 必須項目のうち、まだ入力されていない件数を数える。
+// 「この項目が未入力かどうか」の真偽値を並べた配列を渡すと、trueの数(=残り件数)を返す。
+// 保存ボタンを押す前から、画面のどこを見ていても「あと何個」が常に分かるようにするために使う(サイト全体共通)。
+export function countMissing(checks) {
+  return checks.filter(Boolean).length
+}
